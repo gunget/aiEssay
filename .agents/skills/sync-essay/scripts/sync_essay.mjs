@@ -137,6 +137,7 @@ function isSpecialLine(line) {
     /^#{1,6}\s+/.test(t) ||
     /^>\s+/.test(t) ||
     /^\[.*\]$/.test(t) ||
+    /^\[[^\]]+\]\(https?:\/\/[^)]+\)$/.test(t) ||
     /^!\[[^\]]*\]\([^)]+\)$/.test(t) ||
     /^<\s*.+?\s*>$/.test(t)
   );
