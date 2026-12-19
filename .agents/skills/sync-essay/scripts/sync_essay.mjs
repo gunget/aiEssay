@@ -284,7 +284,7 @@ function buildBoardIntroHtml(mdLines, existingHtmlRaw) {
     } else if (it.type === 'p') {
       const marginBottom = idx === lastPIdx ? '0' : '20px';
       parts.push(
-        `  <p class="ai-essay-p" style="box-sizing:border-box; margin:0 0 ${marginBottom}; padding:0; color:#242422; font-family:${bodyFont}; font-size:15.5px; font-weight:400; line-height:1.88; letter-spacing:-0.01em;">${escapeHtml(it.text)}</p>`
+        `  <p class="ai-essay-p" style="box-sizing:border-box; margin:0 0 ${marginBottom}; padding:0; color:#242422; font-family:${bodyFont}; font-size:15.5px; font-weight:400; line-height:1.88; letter-spacing:-0.01em; text-indent:0.5em;">${escapeHtml(it.text)}</p>`
       );
     } else if (it.type === 'qbox') {
       const qHtml = it.lines.map((line, qIdx) => {

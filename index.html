@@ -1364,128 +1364,57 @@
             border-color: var(--border-strong);
         }
 
-        /* 저장 시 2단계 종이 접기 + 버튼 흡수 오버레이 (preserve-3d 계층에는 overflow 금지) */
-        .save-origami-stage {
+        /* 저장 시 시계방향 가속 회전 + 북마크 흡수 오버레이 */
+        .save-suction-card {
             position: fixed;
-            inset: 0;
             z-index: 101;
-            pointer-events: none;
-            perspective: 1400px;
-        }
-
-        .save-origami-sheet {
-            position: fixed;
-            transform-style: preserve-3d;
-            transform-origin: 75% 25%;
-            will-change: transform;
-        }
-
-        .origami-fold-col {
-            position: absolute;
-            top: 0;
-            width: 50%;
-            height: 100%;
-            transform-style: preserve-3d;
-        }
-
-        .origami-fold-col--left {
-            left: 0;
-            transform-origin: right center;
-            will-change: transform;
-        }
-
-        .origami-fold-col--right {
-            left: 50%;
-        }
-
-        .origami-cell {
-            position: absolute;
-            left: 0;
-            width: 100%;
-            height: 50%;
-            transform-style: preserve-3d;
-        }
-
-        .origami-cell--top {
-            top: 0;
-        }
-
-        .origami-cell--bottom {
-            top: 50%;
-            transform-origin: top center;
-            will-change: transform;
-        }
-
-        .origami-face {
-            position: absolute;
-            inset: 0;
-            backface-visibility: hidden;
-            -webkit-backface-visibility: hidden;
+            margin: 0 !important;
+            overflow: hidden;
             background: var(--popup-bg);
             border: 1px solid var(--popup-border);
-            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.14);
-        }
-
-        html[data-theme="dark"] .origami-face {
-            box-shadow: 0 14px 32px rgba(0, 0, 0, 0.42);
-        }
-
-        .origami-face--front {
-            overflow: hidden;
-        }
-
-        .origami-face--back-x {
-            transform: rotateX(180deg);
-            border-color: var(--border-strong);
-            background: linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(0, 0, 0, 0.09) 100%), var(--popup-bg);
-        }
-
-        .origami-face--back-y {
-            transform: rotateY(180deg);
-            border-color: var(--border-strong);
-            background: linear-gradient(90deg, rgba(0, 0, 0, 0.09) 0%, rgba(255, 255, 255, 0.08) 65%, rgba(0, 0, 0, 0.06) 100%), var(--popup-bg);
-        }
-
-        .origami-slice-content {
-            position: absolute;
-            margin: 0 !important;
-            border: none !important;
-            border-radius: 0 !important;
-            box-shadow: none !important;
-            background: transparent !important;
-            transform: none !important;
-            opacity: 1 !important;
-            filter: none !important;
+            box-shadow: var(--popup-shadow);
+            transform-origin: center center;
             pointer-events: none;
             box-sizing: border-box;
+            will-change: transform, opacity;
         }
 
-        .origami-crease-x {
-            border-bottom: 1px solid rgba(20, 20, 19, 0.08);
+        @keyframes saveCardBorderGlow {
+            0% {
+                border-color: var(--popup-border);
+                box-shadow: var(--popup-shadow), 0 0 0 0 rgba(255, 109, 31, 0);
+            }
+            20% {
+                border-color: #FF6D1F;
+                box-shadow: var(--popup-shadow), 0 0 0 2px rgba(255, 109, 31, 0.45), 0 0 24px rgba(255, 109, 31, 0.28);
+            }
+            100% {
+                border-color: var(--popup-border);
+                box-shadow: var(--popup-shadow), 0 0 0 0 rgba(255, 109, 31, 0);
+            }
         }
 
-        .origami-crease-y {
-            border-right: 1px solid rgba(20, 20, 19, 0.08);
+        @keyframes saveFullItemBorderGlow {
+            0% {
+                border-color: transparent;
+                box-shadow: 0 0 0 0 rgba(255, 109, 31, 0);
+            }
+            20% {
+                border-color: #FF6D1F;
+                box-shadow: 0 0 0 2px rgba(255, 109, 31, 0.4), 0 0 20px rgba(255, 109, 31, 0.24);
+            }
+            100% {
+                border-color: transparent;
+                box-shadow: 0 0 0 0 rgba(255, 109, 31, 0);
+            }
         }
 
-        html[data-theme="dark"] .origami-crease-x {
-            border-bottom-color: rgba(255, 255, 255, 0.08);
+        .deck-card.is-save-glow {
+            animation: saveCardBorderGlow 1.44s cubic-bezier(0.22, 1, 0.36, 1);
         }
 
-        html[data-theme="dark"] .origami-crease-y {
-            border-right-color: rgba(255, 255, 255, 0.08);
-        }
-
-        .origami-shade {
-            position: absolute;
-            inset: 0;
-            pointer-events: none;
-            opacity: 0;
-            background: rgba(0, 0, 0, 0.16);
-        }
-
-        html[data-theme="dark"] .origami-shade {
-            background: rgba(0, 0, 0, 0.36);
+        body:not(.focus-mode) .focus-item.is-save-glow {
+            animation: saveFullItemBorderGlow 1.44s cubic-bezier(0.22, 1, 0.36, 1);
         }
 
         .tw-char {
@@ -3004,10 +2933,35 @@
             }
         }
 
-        let activeSaveOrigamiCleanup = null;
+        let activeSaveSuctionCleanup = null;
         let saveBtnPopTimer = null;
+        let saveGlowTimer = null;
+        let activeSaveGlowEl = null;
 
-        function showSaveToastAndPop() {
+        function flashSavedCardBorder(fallbackEl) {
+            const targetEl = (document.body.classList.contains('focus-mode')
+                ? deckCards.get(currentActiveIndex)
+                : null) || (fallbackEl && fallbackEl.isConnected ? fallbackEl : null);
+            if (!targetEl) return;
+            if (activeSaveGlowEl && activeSaveGlowEl !== targetEl) {
+                activeSaveGlowEl.classList.remove('is-save-glow');
+            }
+            activeSaveGlowEl = targetEl;
+            targetEl.classList.remove('is-save-glow');
+            void targetEl.offsetWidth;
+            targetEl.classList.add('is-save-glow');
+            if (saveGlowTimer) clearTimeout(saveGlowTimer);
+            saveGlowTimer = setTimeout(() => {
+                if (activeSaveGlowEl) {
+                    activeSaveGlowEl.classList.remove('is-save-glow');
+                    activeSaveGlowEl = null;
+                }
+                saveGlowTimer = null;
+            }, 1480);
+        }
+
+        function showSaveToastAndPop(glowTargetEl = null) {
+            flashSavedCardBorder(glowTargetEl);
             const saveDock = document.getElementById('saveDock');
             const saveBtn = document.getElementById('saveBtn');
             const saveToast = document.getElementById('saveToast');
@@ -3045,27 +2999,25 @@
             return sourceEl ? { rectEl: sourceEl, sourceEl, isDeckCard: false } : null;
         }
 
-        function playSaveOrigamiAnimation(onAbsorb) {
-            if (activeSaveOrigamiCleanup) {
-                activeSaveOrigamiCleanup();
-                activeSaveOrigamiCleanup = null;
+        function playSaveSuctionAnimation(onAbsorb) {
+            if (activeSaveSuctionCleanup) {
+                activeSaveSuctionCleanup();
+                activeSaveSuctionCleanup = null;
             }
             const saveBtn = document.getElementById('saveBtn');
             const target = resolveCurrentSaveTarget();
             if (!saveBtn || !target) {
-                onAbsorb();
+                onAbsorb(target?.rectEl || null);
                 return;
             }
 
             const rect = target.rectEl.getBoundingClientRect();
             const btnRect = saveBtn.getBoundingClientRect();
             if (rect.width < 20 || rect.height < 20) {
-                onAbsorb();
+                onAbsorb(target.rectEl);
                 return;
             }
 
-            const halfW = rect.width * 0.5;
-            const halfH = rect.height * 0.5;
             const cs = window.getComputedStyle(target.rectEl);
             const cleanHtml = target.sourceEl.classList.contains('figure-video')
                 ? buildVideoCardHtml(
@@ -3078,142 +3030,71 @@
             const baseClasses = Array.from(target.sourceEl.classList).filter(
                 (cls) => cls !== 'focus-item' && cls !== 'state-active' && cls !== 'state-near' && cls !== 'state-mid'
             );
-            const sliceClass = ['origami-slice-content', ...baseClasses].join(' ');
-            const radius = target.isDeckCard ? cs.borderRadius : '16px';
 
-            const makeContentNode = (col, row) => {
-                const node = document.createElement('div');
-                node.className = sliceClass;
-                node.style.width = `${rect.width}px`;
-                node.style.height = `${rect.height}px`;
-                node.style.left = `${-col * halfW}px`;
-                node.style.top = `${-row * halfH}px`;
-                node.style.padding = cs.padding;
-                node.style.fontFamily = cs.fontFamily;
-                node.style.fontSize = cs.fontSize;
-                node.style.fontWeight = cs.fontWeight;
-                node.style.lineHeight = cs.lineHeight;
-                node.style.letterSpacing = cs.letterSpacing;
-                node.style.textAlign = cs.textAlign;
-                node.style.color = cs.color;
-                node.innerHTML = cleanHtml;
-                return node;
-            };
+            const clone = document.createElement('div');
+            clone.className = ['save-suction-card', ...baseClasses].join(' ');
+            clone.style.left = `${rect.left}px`;
+            clone.style.top = `${rect.top}px`;
+            clone.style.width = `${rect.width}px`;
+            clone.style.height = `${rect.height}px`;
+            clone.style.borderRadius = target.isDeckCard ? cs.borderRadius : '16px';
+            clone.style.padding = cs.padding;
+            clone.style.fontFamily = cs.fontFamily;
+            clone.style.fontSize = cs.fontSize;
+            clone.style.fontWeight = cs.fontWeight;
+            clone.style.lineHeight = cs.lineHeight;
+            clone.style.letterSpacing = cs.letterSpacing;
+            clone.style.textAlign = cs.textAlign;
+            clone.style.color = cs.color;
+            clone.innerHTML = cleanHtml;
+            document.body.appendChild(clone);
 
-            const makeQuadrantCell = (col, row) => {
-                const cell = document.createElement('div');
-                cell.className = `origami-cell ${row === 0 ? 'origami-cell--top' : 'origami-cell--bottom'}`;
+            const dx = (btnRect.left + btnRect.width * 0.5) - (rect.left + rect.width * 0.5);
+            const dy = (btnRect.top + btnRect.height * 0.5) - (rect.top + rect.height * 0.5);
+            const durationMs = 720;
+            const steps = 24;
+            const keyframes = [];
+            for (let i = 0; i <= steps; i++) {
+                const u = i / steps;
+                const moveProg = Math.pow(u, 2.4);
+                const rotDeg = 720 * Math.pow(u, 2.8);
+                const rotYDeg = 120 * u;
+                const scale = 1 - 0.94 * Math.pow(u, 1.8);
+                const opacity = u <= 0.74 ? 1 : Math.max(0, 1 - Math.pow((u - 0.74) / 0.26, 1.5));
+                keyframes.push({
+                    offset: u,
+                    transform: `translate3d(${(dx * moveProg).toFixed(1)}px, ${(dy * moveProg).toFixed(1)}px, 0px) perspective(1600px) rotateY(${rotYDeg.toFixed(1)}deg) rotateZ(${rotDeg.toFixed(1)}deg) scale(${scale.toFixed(4)})`,
+                    opacity: opacity.toFixed(3)
+                });
+            }
 
-                const front = document.createElement('div');
-                front.className = `origami-face origami-face--front${row === 0 ? ' origami-crease-x' : ''}${col === 0 ? ' origami-crease-y' : ''}`;
-                if (row === 0 && col === 0) front.style.borderTopLeftRadius = radius;
-                if (row === 0 && col === 1) front.style.borderTopRightRadius = radius;
-                if (row === 1 && col === 0) front.style.borderBottomLeftRadius = radius;
-                if (row === 1 && col === 1) front.style.borderBottomRightRadius = radius;
-                front.appendChild(makeContentNode(col, row));
-
-                const shade = document.createElement('div');
-                shade.className = 'origami-shade';
-                front.appendChild(shade);
-                cell.appendChild(front);
-
-                const back = document.createElement('div');
-                back.className = `origami-face ${row === 1 ? 'origami-face--back-x' : 'origami-face--back-y'}`;
-                if (row === 0 && col === 0) back.style.borderTopRightRadius = radius;
-                if (row === 1 && col === 0) back.style.borderTopLeftRadius = radius;
-                if (row === 1 && col === 1) back.style.borderTopRightRadius = radius;
-                cell.appendChild(back);
-
-                return { cell, shade };
-            };
-
-            const stage = document.createElement('div');
-            stage.className = 'save-origami-stage';
-            const sheet = document.createElement('div');
-            sheet.className = 'save-origami-sheet';
-            sheet.style.left = `${rect.left}px`;
-            sheet.style.top = `${rect.top}px`;
-            sheet.style.width = `${rect.width}px`;
-            sheet.style.height = `${rect.height}px`;
-
-            const colLeft = document.createElement('div');
-            colLeft.className = 'origami-fold-col origami-fold-col--left';
-            const colRight = document.createElement('div');
-            colRight.className = 'origami-fold-col origami-fold-col--right';
-
-            const qTL = makeQuadrantCell(0, 0);
-            const qBL = makeQuadrantCell(0, 1);
-            const qTR = makeQuadrantCell(1, 0);
-            const qBR = makeQuadrantCell(1, 1);
-
-            colLeft.appendChild(qTL.cell);
-            colLeft.appendChild(qBL.cell);
-            colRight.appendChild(qTR.cell);
-            colRight.appendChild(qBR.cell);
-            sheet.appendChild(colRight);
-            sheet.appendChild(colLeft);
-            stage.appendChild(sheet);
-            document.body.appendChild(stage);
-
-            const anims = [];
+            const anim = clone.animate(keyframes, {
+                duration: durationMs,
+                easing: 'linear',
+                fill: 'forwards'
+            });
             const timers = [];
             const cleanup = () => {
                 timers.forEach((id) => clearTimeout(id));
-                anims.forEach((a) => { try { a.cancel(); } catch (_) {} });
-                stage.remove();
+                try { anim.cancel(); } catch (_) {}
+                clone.remove();
             };
-            activeSaveOrigamiCleanup = cleanup;
-
-            const foldEase = 'cubic-bezier(0.45, 0, 0.25, 1)';
-            // 1단계: 아래쪽 절반을 위쪽 절반 위로 반접기 (0ms ~ 340ms)
-            anims.push(qBL.cell.animate([
-                { transform: 'rotateX(0deg)' },
-                { transform: 'rotateX(176deg)' }
-            ], { duration: 340, easing: foldEase, fill: 'forwards' }));
-            anims.push(qBR.cell.animate([
-                { transform: 'rotateX(0deg)' },
-                { transform: 'rotateX(176deg)' }
-            ], { duration: 340, easing: foldEase, fill: 'forwards' }));
-            anims.push(qTL.shade.animate([{ opacity: 0 }, { opacity: 0.72 }], { duration: 340, easing: foldEase, fill: 'forwards' }));
-            anims.push(qTR.shade.animate([{ opacity: 0 }, { opacity: 0.72 }], { duration: 340, easing: foldEase, fill: 'forwards' }));
-
-            // 2단계: 반으로 접힌 종이의 왼쪽 절반을 +Z(앞쪽)으로 들어 올려 오른쪽 위로 접기 (320ms ~ 640ms)
-            anims.push(colLeft.animate([
-                { transform: 'rotateY(0deg)' },
-                { transform: 'rotateY(176deg)' }
-            ], { delay: 320, duration: 320, easing: foldEase, fill: 'forwards' }));
-
-            // 3단계: 우상단 사분면을 저장 버튼 중심으로 축소하며 흡수 (620ms ~ 980ms)
-            // opacity는 preserve-3d를 평면화하므로 sheet가 아닌 stage에서 640ms 이후 별도 적용
-            const packetCenterX = rect.left + rect.width * 0.75;
-            const packetCenterY = rect.top + rect.height * 0.25;
-            const dx = (btnRect.left + btnRect.width * 0.5) - packetCenterX;
-            const dy = (btnRect.top + btnRect.height * 0.5) - packetCenterY;
-            anims.push(sheet.animate([
-                { transform: 'translate3d(0px, 0px, 0px) scale(1) rotate(0deg)' },
-                { transform: `translate3d(${(dx * 0.42).toFixed(1)}px, ${(dy * 0.34).toFixed(1)}px, 0px) scale(0.55) rotate(6deg)`, offset: 0.45 },
-                { transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0px) scale(0.06) rotate(16deg)` }
-            ], { delay: 620, duration: 360, easing: 'cubic-bezier(0.42, 0, 0.75, 0.25)', fill: 'forwards' }));
-            anims.push(stage.animate([
-                { opacity: 1 },
-                { opacity: 0.96, offset: 0.45 },
-                { opacity: 0.08 }
-            ], { delay: 640, duration: 340, easing: 'cubic-bezier(0.42, 0, 0.75, 0.25)', fill: 'forwards' }));
+            activeSaveSuctionCleanup = cleanup;
 
             timers.push(setTimeout(() => {
-                onAbsorb();
-            }, 930));
+                onAbsorb(target.rectEl);
+            }, 660));
             timers.push(setTimeout(() => {
-                if (activeSaveOrigamiCleanup === cleanup) {
+                if (activeSaveSuctionCleanup === cleanup) {
                     cleanup();
-                    activeSaveOrigamiCleanup = null;
+                    activeSaveSuctionCleanup = null;
                 }
-            }, 1020));
+            }, 760));
         }
 
         function triggerManualSaveFeedback() {
             saveReadingProgress(null, null, true);
-            playSaveOrigamiAnimation(showSaveToastAndPop);
+            playSaveSuctionAnimation(showSaveToastAndPop);
         }
 
         function initScrollSpotlight() {
