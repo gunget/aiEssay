@@ -6,6 +6,8 @@ const SOURCE_REL = 'drafts/essay_오탈자수정_261215.md';
 const TARGET_MD1_REL = 'drafts/essay_마크다운 변환_261215.md';
 const TARGET_MD2_REL = 'drafts/essay_마크다운_줄바꿈추가_261215.md';
 const TARGET_HTML_REL = 'index.html';
+const BOARD_SRC_REL = '게시판/표제글.md';
+const BOARD_HTML_REL = '게시판/표제글.html';
 
 function parseArgs(argv) {
   return { dryRun: argv.includes('--dry-run') };
@@ -219,6 +221,112 @@ function updateIndexHtml(htmlText, md2TextNormalized) {
   };
 }
 
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function buildBoardIntroHtml(mdLines, existingHtmlRaw) {
+  const styleMatch = existingHtmlRaw.match(/<style>[\s\S]*?<\/style>/i);
+  const styleBlock = styleMatch ? styleMatch[0] : '';
+
+  const blocks = [];
+  let current = [];
+  for (const line of mdLines) {
+    if (!line.trim()) {
+      if (current.length) {
+        blocks.push(current);
+        current = [];
+      }
+    } else {
+      current.push(line.trim());
+    }
+  }
+  if (current.length) blocks.push(current);
+
+  const items = [];
+  for (let i = 0; i < blocks.length; i++) {
+    const lines = blocks[i];
+    if (lines.length === 1 && /^##\s+/.test(lines[0])) {
+      items.push({ type: 'title', text: lines[0].replace(/^##\s+/, '').trim() });
+    } else if (lines.every((l) => /^(P\.S\.|PS\.)\s*/.test(l))) {
+      items.push({
+        type: 'ps',
+        entries: lines.map((l) => {
+          const m = l.match(/^(P\.S\.|PS\.)(?:\s*(#\d+))?\s*([\s\S]*)$/);
+          return { tag: m[2] ? `${m[1]} ${m[2]}` : m[1], text: m[3].trim() };
+        }),
+      });
+    } else if (lines.length > 1) {
+      items.push({ type: 'qbox', lines });
+    } else {
+      items.push({ type: 'p', text: lines[0] });
+    }
+  }
+
+  let lastPIdx = -1;
+  items.forEach((it, idx) => {
+    if (it.type === 'p') lastPIdx = idx;
+  });
+
+  const bodyFont = "'SCoreDream', 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif";
+  const serifFont = "'Gowun Batang', 'Noto Serif KR', 'AppleMyungjo', 'Batang', Georgia, serif";
+  const parts = [];
+
+  items.forEach((it, idx) => {
+    if (it.type === 'title') {
+      parts.push(
+        `  <h2 class="ai-essay-title" style="box-sizing:border-box; margin:0 0 28px; padding:0 0 22px; border:none; border-bottom:1px solid #D8D4CB; background:transparent; color:#141413; font-family:${serifFont}; font-size:31px; font-weight:700; line-height:1.3; letter-spacing:-0.03em; word-break:keep-all; overflow-wrap:break-word;">${escapeHtml(it.text)}</h2>`
+      );
+    } else if (it.type === 'p') {
+      const marginBottom = idx === lastPIdx ? '0' : '20px';
+      parts.push(
+        `  <p class="ai-essay-p" style="box-sizing:border-box; margin:0 0 ${marginBottom}; padding:0; color:#242422; font-family:${bodyFont}; font-size:15.5px; font-weight:400; line-height:1.88; letter-spacing:-0.01em;">${escapeHtml(it.text)}</p>`
+      );
+    } else if (it.type === 'qbox') {
+      const qHtml = it.lines.map((line, qIdx) => {
+        const isLast = qIdx === it.lines.length - 1;
+        const borderBottom = isLast ? 'border-bottom:none;' : 'border-bottom:1px solid #E1DDD3;';
+        return [
+          `    <div class="ai-essay-qitem" style="box-sizing:border-box; display:flex; align-items:baseline; gap:14px; margin:0; padding:12px 0; ${borderBottom} color:#1A1A18; font-family:${serifFont}; font-size:15.5px; font-weight:600; line-height:1.5; letter-spacing:-0.015em;">`,
+          `      <span class="ai-essay-qnum" style="box-sizing:border-box; flex:0 0 10px; color:#1F3B33; font-family:'SCoreDream', sans-serif; font-style:normal; font-size:16px; font-weight:700; text-align:center;">·</span>`,
+          `      <span style="box-sizing:border-box; color:#1A1A18;">${escapeHtml(line)}</span>`,
+          `    </div>`,
+        ].join('\n');
+      });
+      parts.push(
+        [
+          '  <div class="ai-essay-qbox" style="box-sizing:border-box; margin:28px 0 28px; padding:6px 20px; background-color:#F2EFE8; border:none; border-top:2px solid #1F3B33; border-bottom:1px solid #D8D4CB; border-radius:0;">',
+          ...qHtml,
+          '  </div>',
+        ].join('\n')
+      );
+    } else if (it.type === 'ps') {
+      const psLines = it.entries.map((entry, pIdx) => {
+        const mb = pIdx === it.entries.length - 1 ? '0' : '10px';
+        return `    <p style="box-sizing:border-box; margin:0 0 ${mb}; padding:0; color:#55534D; font-family:${bodyFont}; font-size:13.8px; line-height:1.78;"><span class="ai-essay-ps-tag" style="box-sizing:border-box; display:inline-block; margin-right:6px; color:#1F3B33; font-family:Georgia, 'Times New Roman', serif; font-style:italic; font-size:14.5px; font-weight:700;">${escapeHtml(entry.tag)}</span>${escapeHtml(entry.text)}</p>`;
+      });
+      parts.push(
+        [
+          `  <div class="ai-essay-ps" style="box-sizing:border-box; margin:30px 0 0; padding:18px 0 0; background:transparent; border:none; border-top:1px solid #1D1D1B; color:#55534D; font-family:${bodyFont}; font-size:13.8px; line-height:1.78;">`,
+          ...psLines,
+          '  </div>',
+        ].join('\n')
+      );
+    }
+  });
+
+  const containerStyle =
+    `box-sizing:border-box; width:100%; max-width:680px; margin:28px auto; padding:40px 36px 34px; background-color:#FAF9F6; border:none; border-top:3px solid #1F3B33; border-bottom:1px solid #D8D4CB; border-radius:0; box-shadow:none; color:#1D1D1B; font-family:${bodyFont}; font-size:15.5px; line-height:1.88; letter-spacing:-0.01em; text-align:left; word-break:keep-all; overflow-wrap:break-word;`;
+  const body = `<div class="ai-essay-intro" style="${containerStyle}">\n\n${parts.join('\n\n')}\n\n</div>`;
+  const newline = existingHtmlRaw.includes('\r\n') ? '\r\n' : '\n';
+  const result = (styleBlock ? `${styleBlock}\n\n${body}\n` : `${body}\n`).replace(/\r?\n/g, newline);
+  return { result, changed: result !== existingHtmlRaw };
+}
+
 function main() {
   const { dryRun } = parseArgs(process.argv.slice(2));
   const src = readUtf8(SOURCE_REL);
@@ -234,7 +342,21 @@ function main() {
   const md1Changed = res1.finalLines.join('\n') !== md1.lines.join('\n');
   const md2Changed = res2.finalLines.join('\n') !== md2.lines.join('\n');
 
-  if (!md1Changed && !md2Changed && !htmlChanged) {
+  let boardChanged = false;
+  let boardFullPath = null;
+  let newBoardHtml = null;
+  const boardSrcFull = path.join(ROOT, BOARD_SRC_REL);
+  const boardHtmlFull = path.join(ROOT, BOARD_HTML_REL);
+  if (fs.existsSync(boardSrcFull) && fs.existsSync(boardHtmlFull)) {
+    const boardSrc = readUtf8(BOARD_SRC_REL);
+    const boardHtml = readUtf8(BOARD_HTML_REL);
+    const built = buildBoardIntroHtml(boardSrc.lines, boardHtml.raw);
+    boardChanged = built.changed;
+    boardFullPath = boardHtml.full;
+    newBoardHtml = built.result;
+  }
+
+  if (!md1Changed && !md2Changed && !htmlChanged && !boardChanged) {
     console.log('ALREADY_IN_SYNC: 모든 대상 파일이 이미 최신 상태입니다.');
     return;
   }
@@ -242,7 +364,7 @@ function main() {
   console.log(
     `SYNC_PLAN: md1=${md1Changed ? res1.changed + ' ops' : 'unchanged'}, md2=${
       md2Changed ? res2.changed + ' ops' : 'unchanged'
-    }, index.html=${htmlChanged ? 'updated' : 'unchanged'}`
+    }, index.html=${htmlChanged ? 'updated' : 'unchanged'}, board=${boardChanged ? 'updated' : 'unchanged'}`
   );
 
   if (dryRun) {
@@ -253,8 +375,9 @@ function main() {
   if (md1Changed) writeLines(md1.full, res1.finalLines, md1.newline, md1.hasTrailingNewline);
   if (md2Changed) writeLines(md2.full, res2.finalLines, md2.newline, md2.hasTrailingNewline);
   if (htmlChanged) fs.writeFileSync(html.full, newHtml, 'utf8');
+  if (boardChanged) fs.writeFileSync(boardFullPath, newBoardHtml, 'utf8');
 
-  console.log(`SYNCED: ${TARGET_MD1_REL}, ${TARGET_MD2_REL}, ${TARGET_HTML_REL}`);
+  console.log(`SYNCED: ${TARGET_MD1_REL}, ${TARGET_MD2_REL}, ${TARGET_HTML_REL}, ${BOARD_HTML_REL}`);
 }
 
 main();
