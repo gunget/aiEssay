@@ -260,6 +260,11 @@ function buildBoardIntroHtml(mdLines, existingHtmlRaw) {
           return { tag: m[2] ? `${m[1]} ${m[2]}` : m[1], text: m[3].trim() };
         }),
       });
+    } else if (lines.length === 1 && /^\[[^\]]+\]\([^)]+\)$/.test(lines[0])) {
+      const m = lines[0].match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+      const rawUrl = m[2].trim();
+      const href = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+      items.push({ type: 'cta', label: m[1].trim(), href });
     } else if (lines.length > 1) {
       items.push({ type: 'qbox', lines });
     } else {
@@ -313,6 +318,14 @@ function buildBoardIntroHtml(mdLines, existingHtmlRaw) {
         [
           `  <div class="ai-essay-ps" style="box-sizing:border-box; margin:30px 0 0; padding:18px 0 0; background:transparent; border:none; border-top:1px solid #1D1D1B; color:#55534D; font-family:${bodyFont}; font-size:13.8px; line-height:1.78;">`,
           ...psLines,
+          '  </div>',
+        ].join('\n')
+      );
+    } else if (it.type === 'cta') {
+      parts.push(
+        [
+          '  <div class="ai-essay-cta-wrap" style="box-sizing:border-box; margin:28px 0 0; padding:0; text-align:center;">',
+          `    <a class="ai-essay-cta" href="${escapeHtml(it.href)}" target="_blank" rel="noopener noreferrer" style="box-sizing:border-box; display:inline-block; padding:13px 30px; background-color:#1F3B33; border:1px solid #1F3B33; border-radius:0; color:#FAF9F6; font-family:${serifFont}; font-size:15px; font-weight:700; line-height:1.2; letter-spacing:0.04em; text-decoration:none;">${escapeHtml(it.label)} &nbsp;&rarr;</a>`,
           '  </div>',
         ].join('\n')
       );
