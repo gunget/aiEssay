@@ -4007,15 +4007,18 @@
             syncThemeToggleUI(next);
         });
 
-        // 본문 글자 크기 조절 (+ / - 5% 단위, 중앙 클릭 시 100% 복귀)
+        const isCoarsePointer = Boolean(window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches);
+
+        // 본문 글자 크기 조절 (+ / - 5% 단위, 중앙 클릭 시 기본 크기로 복귀 / 모바일 기본값 85%)
         const FONT_SCALE_STORAGE_KEY = 'essay-viewer-font-scale';
         const FONT_SCALE_MIN = 70;
         const FONT_SCALE_MAX = 150;
         const FONT_SCALE_STEP = 5;
+        const defaultFontPercent = isMobileView() ? 85 : 100;
         const fontIncBtn = document.getElementById('fontIncBtn');
         const fontDecBtn = document.getElementById('fontDecBtn');
         const fontResetBtn = document.getElementById('fontResetBtn');
-        let currentFontPercent = 100;
+        let currentFontPercent = defaultFontPercent;
 
         function applyFontScale(percent, persist = false) {
             const clamped = Math.max(FONT_SCALE_MIN, Math.min(FONT_SCALE_MAX, Math.round(percent / FONT_SCALE_STEP) * FONT_SCALE_STEP));
@@ -4023,8 +4026,8 @@
             document.documentElement.style.setProperty('--essay-font-scale', (clamped / 100).toFixed(2));
             fontIncBtn.disabled = clamped >= FONT_SCALE_MAX;
             fontDecBtn.disabled = clamped <= FONT_SCALE_MIN;
-            fontResetBtn.title = `현재 ${clamped}% · 클릭하면 기본 크기(100%)로 복귀`;
-            fontResetBtn.setAttribute('aria-label', `본문 글자 크기 ${clamped}%, 클릭 시 100%로 초기화`);
+            fontResetBtn.title = `현재 ${clamped}% · 클릭하면 기본 크기(${defaultFontPercent}%)로 복귀`;
+            fontResetBtn.setAttribute('aria-label', `본문 글자 크기 ${clamped}%, 클릭 시 ${defaultFontPercent}%로 초기화`);
             if (persist) {
                 try { localStorage.setItem(FONT_SCALE_STORAGE_KEY, String(clamped)); } catch (_) {}
             }
@@ -4037,10 +4040,10 @@
             if (Number.isFinite(savedFontScale) && savedFontScale > 0) {
                 applyFontScale(savedFontScale, false);
             } else {
-                applyFontScale(100, false);
+                applyFontScale(defaultFontPercent, false);
             }
         } catch (_) {
-            applyFontScale(100, false);
+            applyFontScale(defaultFontPercent, false);
         }
 
         fontIncBtn.addEventListener('click', () => {
@@ -4053,7 +4056,7 @@
         });
         fontResetBtn.addEventListener('click', () => {
             fontResetBtn.blur();
-            applyFontScale(100, true);
+            applyFontScale(defaultFontPercent, true);
         });
 
         // 우측 플로팅 목차(3초 후) 및 상·하단 플로팅 바(10초 후) 자동 숨김 제어
@@ -4073,7 +4076,6 @@
         const onboardingNext = document.getElementById('onboardingNext');
         const onboardingSkip = document.getElementById('onboardingSkip');
         const onboardingDots = onboardingEl ? Array.from(onboardingEl.querySelectorAll('.onboarding-dots span')) : [];
-        const isCoarsePointer = Boolean(window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches);
         let onboardingOpen = false;
         let onboardingShown = false;
         let onboardingStep = 1;
@@ -4116,11 +4118,8 @@
                     ? '화면을 위아래로 밀어<br>한 장씩 넘기세요.'
                     : '마우스 휠을 내리거나<br>키보드 화살표 키를 눌러 화면을 넘기세요.';
             } else {
-                const mobileView = isMobileView();
-                onboardingTitle.textContent = mobileView ? '카드 보기로 전환' : '전체 보기로 전환';
-                onboardingText.innerHTML = mobileView
-                    ? '상단의 <b>카드 / 전체</b> 버튼을 누르면<br>카드를 한 장씩 넘겨 읽을 수도 있습니다.'
-                    : '상단의 <b>카드 / 전체</b> 버튼을 누르면<br>글 전체를 한 화면에 펼쳐 읽을 수도 있습니다.';
+                onboardingTitle.textContent = '전체 보기로 전환';
+                onboardingText.innerHTML = '상단의 <b>카드 / 전체</b> 버튼을 누르면<br>글 전체를 한 화면에 펼쳐 읽을 수도 있습니다.';
             }
             onboardingDots.forEach((dot, i) => dot.classList.toggle('is-active', i === step - 1));
             onboardingNext.textContent = step === 1 ? '다음' : '시작하기';
@@ -4677,11 +4676,11 @@
             saveReadingProgress();
         });
 
-        // 모바일은 전체 보기 + 목차 숨김(좌하단 아이콘 즉시 표시), PC는 카드 모드로 시작
-        const startInFocusMode = !isMobileView();
+        // PC·모바일 모두 카드 모드로 시작 (모바일은 초기 목차 숨김 + 좌하단 아이콘 즉시 표시 유지)
+        const startInFocusMode = true;
         document.body.classList.toggle('focus-mode', startInFocusMode);
         syncFocusToggleUI(startInFocusMode);
-        if (!startInFocusMode && tocEdge) tocEdge.classList.remove('is-intro');
+        if (isMobileView() && tocEdge) tocEdge.classList.remove('is-intro');
 
         // 초기화: HTTP(S) 환경이면 최신 마크다운 파일 fetch 시도, file:// 또는 오프라인이면 내장 마크다운 즉시 사용
         async function boot() {
