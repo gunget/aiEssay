@@ -4316,8 +4316,8 @@
         }
 
         const COMPLETION_API_BASE = 'https://ai-essay-counter.gunget12.workers.dev';
-        const COMPLETION_STORAGE_KEY = 'essay-viewer-completed';
-        const COMPLETION_COUNT_KEY = 'essay-viewer-completed-count';
+        const COMPLETION_STORAGE_KEY = 'essay-viewer-completed-cf-v1';
+        const COMPLETION_COUNT_KEY = 'essay-viewer-completed-count-cf-v1';
 
         const completionEl = document.getElementById('completionModal');
         const completionCard = document.getElementById('completionCard');
@@ -4374,8 +4374,12 @@
 
         function renderCompletionCountMessage(value, subline) {
             if (!completionText) return;
-            const formatted = Number(value).toLocaleString('ko-KR');
-            completionText.innerHTML = `<span class="complete-count">${formatted}</span>번째로 완독하셨습니다.`
+            const num = Number(value);
+            const formatted = num.toLocaleString('ko-KR');
+            const mainText = num <= 0
+                ? `현재 누적 완독 수는 <span class="complete-count">0</span>명입니다.`
+                : `<span class="complete-count">${formatted}</span>번째로 완독하셨습니다.`;
+            completionText.innerHTML = mainText
                 + (subline ? `<span class="ob-sub">${subline}</span>` : '');
         }
 
