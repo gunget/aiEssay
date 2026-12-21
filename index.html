@@ -2134,6 +2134,30 @@
             font-variant-numeric: tabular-nums;
         }
 
+        .complete-spinner {
+            width: 24px;
+            height: 24px;
+            margin: 14px auto 0;
+            border-radius: 50%;
+            border: 2.5px solid var(--border-strong);
+            border-top-color: #FF6D1F;
+            animation: completeSpin 0.8s linear infinite;
+        }
+
+        .complete-spinner[hidden] {
+            display: none;
+        }
+
+        @keyframes completeSpin {
+            to { transform: rotate(360deg); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .complete-spinner {
+                animation-duration: 2.4s;
+            }
+        }
+
         .complete-actions {
             margin-top: 24px;
         }
@@ -2379,6 +2403,7 @@
             </div>
             <h2 class="onboarding-title" id="completionTitle">완독을 축하합니다</h2>
             <p class="onboarding-text" id="completionText">완독 기록을 불러오는 중입니다...</p>
+            <div class="complete-spinner" id="completionSpinner" role="status" aria-label="불러오는 중" hidden></div>
             <div class="onboarding-actions complete-actions">
                 <button type="button" class="onboarding-skip" id="completionResetToggle">리셋</button>
                 <button type="button" class="onboarding-next" id="completionClose">닫기</button>
@@ -4302,6 +4327,7 @@
         const completionEl = document.getElementById('completionModal');
         const completionCard = document.getElementById('completionCard');
         const completionText = document.getElementById('completionText');
+        const completionSpinner = document.getElementById('completionSpinner');
         const completionCloseBtn = document.getElementById('completionClose');
         const completionResetToggleBtn = document.getElementById('completionResetToggle');
         const completionResetPanel = document.getElementById('completionResetPanel');
@@ -4425,6 +4451,7 @@
             } catch (_) {}
 
             completionText.textContent = '완독 기록을 불러오는 중입니다...';
+            if (completionSpinner) completionSpinner.hidden = false;
             try {
                 const count = await fetchCompletionCount(!alreadyCompleted);
                 try {
@@ -4439,6 +4466,7 @@
                     completionText.innerHTML = '완독 기록을 불러오지 못했습니다.<span class="ob-sub">네트워크 또는 광고 차단 설정을 확인해 주세요.</span>';
                 }
             } finally {
+                if (completionSpinner) completionSpinner.hidden = true;
                 completionFetchInFlight = false;
             }
         }
