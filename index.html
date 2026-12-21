@@ -4315,12 +4315,7 @@
             }, { capture: true, passive: true });
         }
 
-        const COMPLETION_ABACUS_BASE = 'https://abacus.jasoncameron.dev';
-        const COMPLETION_NS = 'gunget.github.io';
-        const COMPLETION_KEY = 'ai-essay-complete-v1';
-        const COMPLETION_SALT = 'Ls/0c57zVlvWVNb35J57DQ==';
-        const COMPLETION_IV = 'QyFAncFtFX49Nbus';
-        const COMPLETION_CT = 'TrX7I6/eo3HNf6uTSb5X6WFc0zLtPERRUw5UdB8eEY4VrDZd2r4SwNd9pGSZjkE8NO1Zjg==';
+        const COMPLETION_API_BASE = 'https://ai-essay-counter.gunget12.workers.dev';
         const COMPLETION_STORAGE_KEY = 'essay-viewer-completed';
         const COMPLETION_COUNT_KEY = 'essay-viewer-completed-count';
 
@@ -4342,47 +4337,6 @@
         let completionHideTimer = null;
         let completionFetchInFlight = false;
         let completionResetBusy = false;
-
-        function base64ToBytes(b64) {
-            const binary = atob(b64);
-            const bytes = new Uint8Array(binary.length);
-            for (let i = 0; i < binary.length; i++) {
-                bytes[i] = binary.charCodeAt(i);
-            }
-            return bytes;
-        }
-
-        async function decryptCompletionAdminKey(password) {
-            if (!window.crypto || !window.crypto.subtle) {
-                throw new Error('CRYPTO_UNAVAILABLE');
-            }
-            const enc = new TextEncoder();
-            const keyMaterial = await window.crypto.subtle.importKey(
-                'raw',
-                enc.encode(password),
-                'PBKDF2',
-                false,
-                ['deriveKey']
-            );
-            const aesKey = await window.crypto.subtle.deriveKey(
-                {
-                    name: 'PBKDF2',
-                    salt: base64ToBytes(COMPLETION_SALT),
-                    iterations: 200000,
-                    hash: 'SHA-256'
-                },
-                keyMaterial,
-                { name: 'AES-GCM', length: 256 },
-                false,
-                ['decrypt']
-            );
-            const plainBuf = await window.crypto.subtle.decrypt(
-                { name: 'AES-GCM', iv: base64ToBytes(COMPLETION_IV) },
-                aesKey,
-                base64ToBytes(COMPLETION_CT)
-            );
-            return new TextDecoder().decode(plainBuf);
-        }
 
         function isCurrentlyAtCompletion() {
             if (!focusItems.length) return false;
@@ -4426,9 +4380,11 @@
         }
 
         async function fetchCompletionCount(shouldIncrement) {
-            const action = shouldIncrement ? 'hit' : 'get';
-            const url = `${COMPLETION_ABACUS_BASE}/${action}/${COMPLETION_NS}/${COMPLETION_KEY}`;
-            const res = await fetch(url, { cache: 'no-store' });
+            const url = `${COMPLETION_API_BASE}/${shouldIncrement ? 'hit' : 'get'}`;
+            const res = await fetch(url, {
+                method: shouldIncrement ? 'POST' : 'GET',
+                cache: 'no-store'
+            });
             if (!res.ok) throw new Error(`HTTP_${res.status}`);
             const data = await res.json();
             if (typeof data?.value !== 'number' || !Number.isFinite(data.value)) {
@@ -4548,23 +4504,19 @@
             }
             setCompletionResetStatus('비밀번호를 확인하는 중입니다...', '');
             try {
-                let adminKey;
-                try {
-                    adminKey = await decryptCompletionAdminKey(password);
-                } catch (err) {
-                    if (err && err.message === 'CRYPTO_UNAVAILABLE') {
-                        setCompletionResetStatus('이 환경에서는 암호화 기능을 사용할 수 없습니다.', 'error');
-                    } else {
-                        setCompletionResetStatus('비밀번호가 올바르지 않습니다.', 'error');
-                        completionResetInput.select();
-                    }
+                const res = await fetch(`${COMPLETION_API_BASE}/reset`, {
+                    method: 'POST',
+                    headers: { Authorization: `Bearer ${password}` }
+                });
+                if (res.status === 401) {
+                    setCompletionResetStatus('비밀번호가 올바르지 않습니다.', 'error');
+                    completionResetInput.select();
                     return;
                 }
-                const url = `${COMPLETION_ABACUS_BASE}/reset/${COMPLETION_NS}/${COMPLETION_KEY}`;
-                const res = await fetch(url, {
-                    method: 'POST',
-                    headers: { Authorization: `Bearer ${adminKey}` }
-                });
+                if (res.status === 503) {
+                    setCompletionResetStatus('서버에 리셋 비밀번호가 설정되지 않았습니다.', 'error');
+                    return;
+                }
                 if (!res.ok) throw new Error(`RESET_HTTP_${res.status}`);
                 try {
                     localStorage.removeItem(COMPLETION_STORAGE_KEY);
