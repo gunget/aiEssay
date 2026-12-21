@@ -161,6 +161,15 @@
             transition: background-color 0.9s ease, color 0.35s ease;
         }
 
+        /* 카드 보기에서는 모바일 당겨서 새로고침(pull-to-refresh) 및 바깥 스크롤 차단 */
+        html.focus-mode-active,
+        html:has(body.focus-mode),
+        body.focus-mode {
+            overflow: hidden;
+            overscroll-behavior: none;
+            overscroll-behavior-y: none;
+        }
+
         /* 상단 중앙 플로팅 컨트롤 (10초 후 자동 숨김 · 호버 시 재표시) */
         .top-dock {
             position: fixed;
@@ -1181,6 +1190,7 @@
             bottom: 0;
             z-index: 30;
             overflow: hidden;
+            overscroll-behavior: none;
         }
 
         body:not(.focus-mode) .focus-stage {
@@ -1193,6 +1203,7 @@
             height: 100%;
             perspective: 1400px;
             perspective-origin: 50% 40%;
+            overscroll-behavior: none;
         }
 
         .deck-card {
@@ -1202,6 +1213,8 @@
             width: min(788px, calc(100vw - 48px));
             max-height: calc(90vh - 48px);
             overflow-y: hidden;
+            overscroll-behavior-y: contain;
+            touch-action: pan-y;
             margin: 0 !important;
             padding: 32px 100px;
             border-radius: 16px;
@@ -3878,7 +3891,30 @@
         focusStageEl.addEventListener('touchstart', (e) => {
             if (e.touches.length === 1) {
                 touchStartY = e.touches[0].clientY;
+            } else {
+                touchStartY = null;
             }
+        }, { passive: true });
+
+        focusStageEl.addEventListener('touchmove', (e) => {
+            if (!document.body.classList.contains('focus-mode') || onboardingOpen || completionOpen) return;
+            if (e.touches.length !== 1 || touchStartY === null) return;
+
+            const activeCard = deckCards.get(currentActiveIndex);
+            if (activeCard && activeCard.contains(e.target) && activeCard.scrollHeight > activeCard.clientHeight + 2) {
+                const dy = e.touches[0].clientY - touchStartY;
+                const atTop = activeCard.scrollTop <= 0;
+                const atBottom = activeCard.scrollTop + activeCard.clientHeight >= activeCard.scrollHeight - 1;
+                if ((dy > 0 && atTop) || (dy < 0 && atBottom)) {
+                    e.preventDefault();
+                }
+                return;
+            }
+            e.preventDefault();
+        }, { passive: false });
+
+        focusStageEl.addEventListener('touchcancel', () => {
+            touchStartY = null;
         }, { passive: true });
 
         focusStageEl.addEventListener('touchend', (e) => {
@@ -3954,12 +3990,14 @@
                 cancelActiveTextAnimation();
                 const targetEl = focusItems[currentActiveIndex];
                 document.body.classList.remove('focus-mode');
+                document.documentElement.classList.remove('focus-mode-active');
                 syncBackgroundVideoEmbeds(false);
                 if (targetEl) scrollToItem(targetEl, true);
                 updateFocus();
             } else {
                 const idx = findClosestEssayIndex();
                 document.body.classList.add('focus-mode');
+                document.documentElement.classList.add('focus-mode-active');
                 syncBackgroundVideoEmbeds(true);
                 currentActiveIndex = idx;
                 renderDeck(true);
@@ -4009,12 +4047,12 @@
 
         const isCoarsePointer = Boolean(window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches);
 
-        // 본문 글자 크기 조절 (+ / - 5% 단위, 중앙 클릭 시 기본 크기로 복귀 / 모바일 기본값 85%)
+        // 본문 글자 크기 조절 (+ / - 5% 단위, 중앙 클릭 시 기본 크기로 복귀 / 모바일 기본값 75%)
         const FONT_SCALE_STORAGE_KEY = 'essay-viewer-font-scale';
         const FONT_SCALE_MIN = 70;
         const FONT_SCALE_MAX = 150;
         const FONT_SCALE_STEP = 5;
-        const defaultFontPercent = isMobileView() ? 85 : 100;
+        const defaultFontPercent = isMobileView() ? 75 : 100;
         const fontIncBtn = document.getElementById('fontIncBtn');
         const fontDecBtn = document.getElementById('fontDecBtn');
         const fontResetBtn = document.getElementById('fontResetBtn');
@@ -4679,6 +4717,7 @@
         // PC·모바일 모두 카드 모드로 시작 (모바일은 초기 목차 숨김 + 좌하단 아이콘 즉시 표시 유지)
         const startInFocusMode = true;
         document.body.classList.toggle('focus-mode', startInFocusMode);
+        document.documentElement.classList.toggle('focus-mode-active', startInFocusMode);
         syncFocusToggleUI(startInFocusMode);
         if (isMobileView() && tocEdge) tocEdge.classList.remove('is-intro');
 
